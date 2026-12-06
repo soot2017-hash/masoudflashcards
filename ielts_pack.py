@@ -48,7 +48,8 @@ PROVIDERS = {
         "url": "https://text.pollinations.ai/openai",
         "model": "openai-fast",
         "key": "anonymous",
-        "min_interval": 16.0,
+        "min_interval": 46.0,
+        "rate_limit_wait": 50.0,
     },
 }
 
@@ -137,8 +138,12 @@ def call_llm(prompt: str, retries: int = 2) -> dict:
                 if 400 <= exc.code < 500 and exc.code not in (429, 402, 403):
                     raise err from exc
                 errors.append(str(err))
-                if exc.code in (429, 402, 403):
+                if exc.code == 403:
                     break
+                if exc.code in (429, 402):
+                    wait = float(cfg.get("rate_limit_wait", 30.0))
+                    print(f"[{name}] rate limit؛ {wait:.0f} ثانیه صبر...")
+                    time.sleep(wait)
             except Exception as exc:
                 errors.append(f"[{name}] {exc}")
 
