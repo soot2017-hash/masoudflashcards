@@ -24,6 +24,6 @@ python3 ielts_pack.py
 ## اپ اندروید (APK)
 
 - فایل آماده‌ی نصب: [`IELTS-Flashcards.apk`](IELTS-Flashcards.apk) — نسخه‌ی debug، امضاشده
-- سورس اپ (WebView): پوشه‌ی [`android/`](android/) — شامل `MainActivity.java`، رابط فارسی `index.html` و بسته‌ی اولیه‌ی ۴ کلمه
+- سورس اپ (WebView): پوشه‌ی [`android/`](android/) — شامل `MainActivity.java`، رابط فارسی `index.html` و بسته‌ی ۳۰ کلمه‌ای (تولیدشده با Pollinations رایگان)
 - ساخت مجدد: `android/build_apk.sh` (بعد از به‌روزرسانی `android/assets/ielts-pack.json` با خروجی اسکریپت)
 - نصب: فایل APK را به گوشی منتقل کنید؛ برای اجرا اجازه‌ی «نصب از منابع ناشناس» لازم است.
