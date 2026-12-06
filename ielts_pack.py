@@ -18,6 +18,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
 CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
 
+SLEEP_SECONDS = 4.2  # وقفه برای جلوگیری از محدودیت نرخ رایگان (Rate Limit)
 INCLUDE_PERSIAN = True  # اگر ترجمه فارسی نمی‌خواهید False بگذارید
 
 _gemini_ready = bool(GEMINI_API_KEY and "YOUR_FREE_API_KEY" not in GEMINI_API_KEY)
@@ -334,7 +335,7 @@ def stage8_validate(card: dict) -> dict | None:
 
 # ==============================================================================
 # اجرای پایپ‌لاین برای یک کلمه (۴ فراخوانی با ترجمه فارسی، ۳ فراخوانی بدون آن)
-# وقفه‌ی هر provider داخل call_llm مدیریت می‌شود
+# وقفه‌ی هر provider داخل call_llm مدیریت می‌شود و بین مراحل SLEEP_SECONDS اعمال می‌شود
 # ==============================================================================
 def run_pipeline_for_word(raw_word: str) -> dict | None:
     meta = stage1_normalize(raw_word)
@@ -342,11 +343,14 @@ def run_pipeline_for_word(raw_word: str) -> dict | None:
     senses_de = stage2_3_senses_and_examples(meta)
     if not senses_de:
         return None
+    time.sleep(SLEEP_SECONDS)
 
     lex = stage4_lexical_relations(meta, senses_de)
+    time.sleep(SLEEP_SECONDS)
 
     fam_ipa = stage5_6_family_and_ipa(meta)
-
+    if INCLUDE_PERSIAN:
+        time.sleep(SLEEP_SECONDS)
     trs = stage7_persian(senses_de)
 
     final_senses = []
@@ -393,6 +397,8 @@ def build_pack(words: list[str], output_path: str = "ielts-pack.json"):
         if key in existing:
             print(f"Already exists: {w}")
             continue
+        if existing:
+            time.sleep(SLEEP_SECONDS)
         print(f"Processing: {w} ...")
         try:
             card = run_pipeline_for_word(w)
