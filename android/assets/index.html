@@ -42,7 +42,7 @@
 <body>
 <header>
   <h1>IELTS Flashcards</h1>
-  <input id="q" type="search" placeholder="جست‌وجوی کلمه…">
+  <input id="q" type="search" placeholder="جست‌وجو (انگلیسی یا فارسی)…" oninput="render()" onsearch="render()">
 </header>
 <main id="list"></main>
 
@@ -67,20 +67,52 @@ let current = null;
 
 function norm(x) { return (x || '').toString().toLowerCase().trim(); }
 
+function searchable(c) {
+  return [
+    norm(c.w),
+    (c.ipa || '').toLowerCase(),
+    (c.senses || []).map(s => [norm(s.d), norm(s.p), norm(s.ep), (s.syn || []).map(norm).join(' '), (s.ant || []).map(norm).join(' '), (s.prep || []).map(norm).join(' ')].join(' ')).join(' '),
+    (c.collocations || []).map(norm).join(' '),
+    (c.fam || []).map(f => norm(f.w)).join(' ')
+  ].join(' ');
+}
+
+function failLoad() {
+  document.getElementById('list').innerHTML =
+    '<div class="empty">فایل <b>ielts-pack.json</b> بارگذاری نشد.<br>خروجی اسکریپت را در پوشه‌ی assets قرار دهید و اپ را دوباره بسازید.</div>';
+}
+
+function loadWithXhr() {
+  try {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', 'ielts-pack.json', true);
+    xhr.onload = function () {
+      try {
+        const j = JSON.parse(xhr.responseText);
+        PACK = Array.isArray(j) ? j : [];
+        render();
+      } catch (e) { failLoad(); }
+    };
+    xhr.onerror = failLoad;
+    xhr.send();
+  } catch (e) { failLoad(); }
+}
+
 function load() {
-  fetch('ielts-pack.json')
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(j => { PACK = Array.isArray(j) ? j : []; render(); })
-    .catch(() => {
-      document.getElementById('list').innerHTML =
-        '<div class="empty">فایل <b>ielts-pack.json</b> پیدا نشد.<br>خروجی اسکریپت را در پوشه‌ی assets قرار دهید و اپ را دوباره بسازید.</div>';
-    });
+  if (typeof fetch === 'function') {
+    fetch('ielts-pack.json')
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(j => { PACK = Array.isArray(j) ? j : []; render(); })
+      .catch(loadWithXhr);
+  } else {
+    loadWithXhr();
+  }
 }
 
 function render() {
   const q = norm(document.getElementById('q').value);
   const list = document.getElementById('list');
-  const items = PACK.filter(c => !q || norm(c.w).includes(q) || (c.senses || []).some(s => norm(s.d).includes(q)));
+  const items = PACK.filter(c => !q || searchable(c).includes(q));
   if (!items.length) { list.innerHTML = '<div class="empty">چیزی یافت نشد.</div>'; return; }
   list.innerHTML = '';
   items.forEach(c => {
