@@ -39,15 +39,27 @@
   .learn.on { background:#1a9e6c; color:#fff; }
   .famline, .colloc { font-size:13px; color:#66708a; direction:ltr; text-align:left; line-height:1.8; }
   .empty { text-align:center; color:#66708a; padding:40px 20px; line-height:1.8; }
+  .addbtn { border:none; border-radius:10px; padding:8px 14px; font-size:14px; background:#3b6ef6; color:#fff; cursor:pointer; }
+  .modal { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(20,26,40,.55); z-index:20; display:none; align-items:flex-start; justify-content:center; padding:40px 14px; }
+  .modal.open { display:flex; }
+  .sheet { background:#ffffff; border-radius:16px; padding:16px; width:100%; max-width:420px; }
+  .sheet h2 { margin:0 0 12px; font-size:16px; }
+  .sheet input, .sheet textarea { width:100%; padding:9px 12px; border:1px solid #e3e7f2; border-radius:10px; font-size:14px; margin-bottom:9px; background:#f4f6fb; font-family:inherit; }
+  .sheet textarea { min-height:56px; resize:vertical; }
   .btns { display:flex; flex-wrap:wrap; }
   .btns > * + * { margin-left:8px; }
   .btns button { border:none; border-radius:10px; padding:9px 13px; font-size:13px; cursor:pointer; background:#eef1fb; color:#1c2333; }
   .btns button.primary { background:#3b6ef6; color:#fff; }
+  #astatus { font-size:12px; color:#66708a; margin-top:9px; line-height:1.7; min-height:16px; }
+  .delbtn { border:none; border-radius:12px; padding:10px 16px; font-size:14px; cursor:pointer; background:#fbe9e9; color:#c24545; display:none; }
 </style>
 </head>
 <body>
 <header>
-  <h1 style="margin:0 0 10px">IELTS Flashcards</h1>
+  <div style="display:flex;align-items:center;margin-bottom:10px">
+    <h1 style="flex:1;margin:0">IELTS Flashcards</h1>
+    <button class="addbtn" onclick="openAdd()">＋ کلمه</button>
+  </div>
   <input id="q" type="search" placeholder="جست‌وجو (انگلیسی یا فارسی)…" oninput="render()" onsearch="render()">
 </header>
 <main id="list"></main>
@@ -60,10 +72,26 @@
       <div class="ipa" id="dipa"></div>
     </div>
     <button class="learn" id="learnBtn" onclick="toggleLearn()">یاد گرفتم</button>
+    <button class="delbtn" id="delBtn" onclick="deleteCustom()">حذف</button>
   </div>
   <main>
     <div id="dbody"></div>
   </main>
+</div>
+
+<div class="modal" id="addModal">
+  <div class="sheet">
+    <h2>افزودن کلمه جدید</h2>
+    <input id="aw" placeholder="کلمه انگلیسی" dir="ltr">
+    <input id="ap" placeholder="معنی فارسی (اختیاری)">
+    <textarea id="ad" placeholder="تعریف انگلیسی (اختیاری)" dir="ltr"></textarea>
+    <textarea id="ae" placeholder="مثال (اختیاری)" dir="ltr"></textarea>
+    <div class="btns">
+      <button class="primary" onclick="saveManual()">ذخیره کلمه</button>
+      <button onclick="closeAdd()">بستن</button>
+    </div>
+    <div id="astatus"></div>
+  </div>
 </div>
 
 <script>
@@ -110,7 +138,7 @@ function loadWithXhr() {
     xhr.onload = function () {
       try {
         var j = JSON.parse(xhr.responseText);
-        PACK = (Array.isArray(j) ? j : []);
+        PACK = (Array.isArray(j) ? j : []).concat(customPack());
         render();
       } catch (e) { failLoad(); }
     };
@@ -119,7 +147,85 @@ function loadWithXhr() {
   } catch (e) { failLoad(); }
 }
 
-function rebuildPack() { PACK = (Array.isArray(EMBEDDED_PACK) ? EMBEDDED_PACK : []); }
+function customPack() {
+  try { var a = JSON.parse(localStorage.getItem('customPack') || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function saveCustomPack(a) { localStorage.setItem('customPack', JSON.stringify(a)); }
+function rebuildPack() { PACK = (Array.isArray(EMBEDDED_PACK) ? EMBEDDED_PACK : []).concat(customPack()); }
+
+function norm2(x) { return (x || '').toString().trim(); }
+
+function normalizeCard(raw) {
+  var w = norm2(raw.w);
+  var ipa = norm2(raw.ipa);
+  if (ipa && !(ipa.charAt(0) === '/' && ipa.charAt(ipa.length - 1) === '/')) {
+    ipa = '/' + ipa.replace(/^\/+|\/+$/g, '') + '/';
+  }
+  var senses = (Array.isArray(raw.senses) ? raw.senses : []).map(function (x) {
+    return {
+      pos: norm2(x.pos), gram: norm2(x.gram), sep: norm2(x.sep),
+      d: norm2(x.d), e: norm2(x.e), p: norm2(x.p), ep: norm2(x.ep),
+      syn: (x.syn || []).map(norm2).filter(Boolean).slice(0, 4),
+      ant: (x.ant || []).map(norm2).filter(Boolean).slice(0, 3),
+      prep: (x.prep || []).map(norm2).filter(Boolean).slice(0, 4)
+    };
+  }).filter(function (x) { return x.d || x.p; });
+  return {
+    w: w, ipa: ipa, cefr: norm2(raw.cefr), awl: !!raw.awl,
+    fam: (raw.fam || []).map(function (f) { return { w: norm2(f.w), pos: norm2(f.pos) }; }).filter(function (f) { return f.w; }).slice(0, 6),
+    collocations: (raw.collocations || []).map(norm2).filter(Boolean).slice(0, 5),
+    senses: senses, c: true
+  };
+}
+
+function setAStatus(t) { document.getElementById('astatus').textContent = t; }
+
+function openAdd() {
+  document.getElementById('addModal').className = 'modal open';
+  var ids = ['aw', 'ap', 'ad', 'ae'];
+  for (var i = 0; i < ids.length; i++) { document.getElementById(ids[i]).value = ''; }
+  setAStatus('');
+  document.getElementById('aw').focus();
+}
+function closeAdd() { document.getElementById('addModal').className = 'modal'; }
+
+function addCustomCard(card) {
+  var arr = customPack().filter(function (c) { return c.w.toLowerCase() !== card.w.toLowerCase(); });
+  arr.push(card);
+  saveCustomPack(arr);
+  rebuildPack();
+  closeAdd();
+  render();
+  openDetail(card);
+}
+
+function saveManual() {
+  var w = norm2(document.getElementById('aw').value);
+  if (!w) { setAStatus('کلمه انگلیسی را بنویسید.'); return; }
+  var dup = false;
+  for (var i = 0; i < PACK.length; i++) {
+    if (PACK[i].w.toLowerCase() === w.toLowerCase()) { dup = true; break; }
+  }
+  if (dup) { setAStatus('این کلمه قبلاً اضافه شده است.'); return; }
+  var card = normalizeCard({
+    w: w,
+    senses: [{
+      d: norm2(document.getElementById('ad').value),
+      e: norm2(document.getElementById('ae').value),
+      p: norm2(document.getElementById('ap').value)
+    }]
+  });
+  addCustomCard(card);
+}
+
+function deleteCustom() {
+  if (!current || !current.c) return;
+  saveCustomPack(customPack().filter(function (c) { return c.w.toLowerCase() !== current.w.toLowerCase(); }));
+  rebuildPack();
+  closeDetail();
+  render();
+}
 
 function load() {
   document.getElementById('list').innerHTML = '<div class="empty">در حال بارگذاری…</div>';
@@ -131,7 +237,7 @@ function load() {
   if (typeof fetch === 'function') {
     fetch('ielts-pack.json')
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) { PACK = (Array.isArray(j) ? j : []); render(); })
+      .then(function (j) { PACK = (Array.isArray(j) ? j : []).concat(customPack()); render(); })
       .catch(loadWithXhr);
   } else {
     loadWithXhr();
@@ -143,7 +249,7 @@ function render() {
   var list = document.getElementById('list');
   var items = PACK.filter(function (c) { return !q || searchable(c).indexOf(q) !== -1; });
   if (!items.length) {
-    list.innerHTML = '<div class="empty">چیزی یافت نشد.</div>';
+    list.innerHTML = '<div class="empty">چیزی یافت نشد.<br><small>برای افزودن این کلمه، دکمهٔ ＋ کلمه را بزنید.</small></div>';
     return;
   }
   list.innerHTML = '';
@@ -166,6 +272,7 @@ function openDetail(c) {
   var lb = document.getElementById('learnBtn');
   lb.className = 'learn' + (DONE[c.w] ? ' on' : '');
   lb.textContent = DONE[c.w] ? '✓ یاد گرفتم' : 'یاد گرفتم';
+  document.getElementById('delBtn').style.display = c.c ? 'inline-block' : 'none';
   var b = document.getElementById('dbody');
   b.innerHTML = '';
   (c.senses || []).forEach(function (s) {
