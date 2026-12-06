@@ -6,51 +6,28 @@ import urllib.error
 import urllib.request
 
 # ==============================================================================
-# تنظیمات اولیه — زنجیره‌ی fallback فقط با سهمیه‌های رایگان
-# ترتیب: Gemini (~15 RPM) → Cloudflare (۱۰,۰۰۰ Neuron در روز) → Pollinations (کلیدلس)
-# برای اجرا فقط متغیرهای محیطی را تنظیم کنید:
-#   export GEMINI_API_KEY=...
-#   export CLOUDFLARE_ACCOUNT_ID=...   (اختیاری)
-#   export CLOUDFLARE_API_TOKEN=...    (اختیاری)
-# بدون هیچ کلیدی هم اجرا می‌شود (فقط Pollinations — کند و با مدل ضعیف‌تر)
+# تنظیمات اولیه (قابل اجرا با API رایگان Gemini یا Groq یا OpenRouter)
 # ==============================================================================
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
-CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
-
-SLEEP_SECONDS = 4.2  # وقفه برای جلوگیری از محدودیت نرخ رایگان (Rate Limit)
+PROVIDER = "gemini"  # گزینه‌ها: "gemini" | "groq" | "openrouter"
+API_KEY = os.getenv("GEMINI_API_KEY", "YOUR_FREE_API_KEY_HERE")
+SLEEP_SECONDS = 4.2  # مناسب برای ~15 RPM در پلن رایگان Gemini
 INCLUDE_PERSIAN = True  # اگر ترجمه فارسی نمی‌خواهید False بگذارید
 
-_gemini_ready = bool(GEMINI_API_KEY and "YOUR_FREE_API_KEY" not in GEMINI_API_KEY)
-_cloudflare_ready = bool(CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN)
-
-PROVIDER_CHAIN = [
-    p for p, ok in (
-        ("gemini", _gemini_ready),
-        ("cloudflare", _cloudflare_ready),
-        ("pollinations", True),
-    ) if ok
-]
+if not API_KEY or "YOUR_FREE_API_KEY" in API_KEY:
+    raise SystemExit("کلید API تنظیم نشده")
 
 PROVIDERS = {
     "gemini": {
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "model": "gemini-2.0-flash",
-        "key": GEMINI_API_KEY,
-        "min_interval": 4.2,
     },
-    "cloudflare": {
-        "url": f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions",
-        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-        "key": CLOUDFLARE_API_TOKEN,
-        "min_interval": 1.0,
+    "groq": {
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "model": "llama-3.3-70b-versatile",
     },
-    "pollinations": {
-        "url": "https://text.pollinations.ai/openai",
-        "model": "openai-fast",
-        "key": "anonymous",
-        "min_interval": 46.0,
-        "rate_limit_wait": 50.0,
+    "openrouter": {
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "model": "meta-llama/llama-3.3-70b-instruct:free",
     },
 }
 
@@ -90,7 +67,7 @@ ALLOWED_POS = {
 }
 
 # ==============================================================================
-# پارس JSON پاسخ مدل
+# توابع کمکی فراخوانی API و پارس JSON با تلاش مجدد (Retry)
 # ==============================================================================
 def extract_json(text: str) -> dict:
     cleaned = re.sub(r"```[a-z]*\n?|```", "", text or "", flags=re.IGNORECASE).strip()
@@ -103,56 +80,41 @@ def extract_json(text: str) -> dict:
     return json.loads(raw_json)
 
 
-# ==============================================================================
-# فراخوانی LLM با زنجیره‌ی fallback: gemini → cloudflare → pollinations
-# وقتی سهمیه‌ی یک provider تمام شد (429/402/403) برای بقیه‌ی اجرا کنار گذاشته می‌شود
-# ==============================================================================
-_PROVIDER_DISABLED = set()
+def call_llm(prompt: str, retries: int = 3) -> dict:
+    cfg = PROVIDERS[PROVIDER]
+    payload = json.dumps({
+        "model": cfg["model"],
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.2,
+    }).encode("utf-8")
 
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {API_KEY}",
+    }
 
-def call_llm(prompt: str, retries: int = 2) -> dict:
-    messages = [{"role": "user", "content": prompt}]
-    errors = []
+    last_err = None
+    for attempt in range(1, retries + 1):
+        try:
+            req = urllib.request.Request(cfg["url"], data=payload, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+                content = raw["choices"][0]["message"]["content"]
+                return extract_json(content)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:160]
+            err = RuntimeError(f"HTTP {exc.code} ({exc.reason}): {body}")
+            if 400 <= exc.code < 500 and exc.code != 429:
+                raise err from exc
+            last_err = err
+            if attempt < retries:
+                time.sleep(SLEEP_SECONDS * attempt)
+        except Exception as exc:
+            last_err = exc
+            if attempt < retries:
+                time.sleep(SLEEP_SECONDS * attempt)
 
-    for name in [p for p in PROVIDER_CHAIN if p not in _PROVIDER_DISABLED]:
-        cfg = PROVIDERS[name]
-        payload = json.dumps({
-            "model": cfg["model"],
-            "messages": messages,
-            "temperature": 0.2,
-        }).encode("utf-8")
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {cfg['key']}",
-        }
-
-        for attempt in range(1, retries + 1):
-            time.sleep(cfg["min_interval"])
-            try:
-                req = urllib.request.Request(cfg["url"], data=payload, headers=headers, method="POST")
-                with urllib.request.urlopen(req, timeout=60) as resp:
-                    raw = json.loads(resp.read().decode("utf-8"))
-                    return extract_json(raw["choices"][0]["message"]["content"])
-            except urllib.error.HTTPError as exc:
-                body = exc.read().decode("utf-8", errors="replace")[:160]
-                err = RuntimeError(f"[{name}] HTTP {exc.code}: {body}")
-                if 400 <= exc.code < 500 and exc.code not in (429, 402, 403):
-                    raise err from exc
-                errors.append(str(err))
-                if exc.code == 403:
-                    break
-                if exc.code in (429, 402):
-                    wait = float(cfg.get("rate_limit_wait", 30.0))
-                    print(f"[{name}] rate limit؛ {wait:.0f} ثانیه صبر...")
-                    time.sleep(wait)
-            except Exception as exc:
-                errors.append(f"[{name}] {exc}")
-
-        _PROVIDER_DISABLED.add(name)
-        remaining = [p for p in PROVIDER_CHAIN if p not in _PROVIDER_DISABLED]
-        print(f"Fallback: {name} کنار گذاشته شد؛ ادامه با {remaining or 'هیچ'}")
-
-    raise RuntimeError("همه‌ی providerها شکست خوردند:\n" + "\n".join(errors))
+    raise RuntimeError(f"خطا پس از {retries} تلاش: {last_err}")
 
 
 # ==============================================================================
@@ -334,8 +296,7 @@ def stage8_validate(card: dict) -> dict | None:
 
 
 # ==============================================================================
-# اجرای پایپ‌لاین برای یک کلمه (۴ فراخوانی با ترجمه فارسی، ۳ فراخوانی بدون آن)
-# وقفه‌ی هر provider داخل call_llm مدیریت می‌شود و بین مراحل SLEEP_SECONDS اعمال می‌شود
+# اجرای پایپ‌لاین (۴ فراخوانی با ترجمه فارسی، یا ۳ فراخوانی بدون ترجمه)
 # ==============================================================================
 def run_pipeline_for_word(raw_word: str) -> dict | None:
     meta = stage1_normalize(raw_word)
@@ -382,9 +343,6 @@ def run_pipeline_for_word(raw_word: str) -> dict | None:
     return stage8_validate(raw_card)
 
 
-# ==============================================================================
-# ساخت بسته‌ی کارت‌ها — حفظ کامل کارت‌های قبلی فایل خروجی
-# ==============================================================================
 def build_pack(words: list[str], output_path: str = "ielts-pack.json"):
     existing = {}
     if os.path.exists(output_path):
