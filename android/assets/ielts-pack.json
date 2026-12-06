@@ -1,0 +1,124 @@
+[
+  {
+    "w": "mitigate",
+    "ipa": "/\u02c8m\u026at\u026a\u0261e\u026at/",
+    "cefr": "C1",
+    "awl": true,
+    "fam": [
+      {"w": "mitigation", "pos": "noun"},
+      {"w": "mitigating", "pos": "adjective"},
+      {"w": "unmitigated", "pos": "adjective"}
+    ],
+    "collocations": [
+      "mitigate the risk",
+      "mitigate the impact",
+      "mitigate climate change",
+      "measures to mitigate",
+      "mitigating circumstances"
+    ],
+    "senses": [
+      {
+        "pos": "verb",
+        "gram": "transitive",
+        "sep": "",
+        "d": "to make something bad, such as harm, pain, or risk, less severe or serious.",
+        "e": "Governments introduced new policies to mitigate the effects of climate change.",
+        "p": "\u06a9\u0627\u0647\u0627\u0646\u062f\u0646\u060c \u062a\u062e\u0641\u06cc\u0641 \u06a9\u0631\u062f\u0646 (\u0622\u0633\u06cc\u0628\u060c \u0631\u06cc\u0633\u06a9 \u06cc\u0627 \u0634\u062f\u062a \u06cc\u06a9 \u0645\u0648\u0636\u0648\u0639 \u0645\u0646\u0641\u06cc \u0631\u0627)",
+        "ep": "\u062f\u0648\u0644\u062a\u200c\u0647\u0627 \u0633\u06cc\u0627\u0633\u062a\u200c\u0647\u0627\u06cc \u062c\u062f\u06cc\u062f\u06cc \u0628\u0631\u0627\u06cc \u06a9\u0627\u0647\u0634 \u062a\u0623\u062b\u06cc\u0631\u0627\u062a \u062a\u063a\u06cc\u06cc\u0631\u0627\u062a \u0627\u0642\u0644\u06cc\u0645\u06cc \u0648\u0627\u0631\u062f \u06a9\u0631\u062f\u0646\u062f.",
+        "syn": ["alleviate", "reduce", "lessen", "diminish"],
+        "ant": ["worsen", "aggravate", "exacerbate"],
+        "prep": ["mitigate sth by doing sth"]
+      }
+    ]
+  },
+  {
+    "w": "corroborate",
+    "ipa": "/k\u0259\u02c8r\u0252b\u0259re\u026at/",
+    "cefr": "C2",
+    "awl": true,
+    "fam": [
+      {"w": "corroboration", "pos": "noun"},
+      {"w": "corroborative", "pos": "adjective"},
+      {"w": "corroborating", "pos": "adjective"}
+    ],
+    "collocations": [
+      "corroborate evidence",
+      "corroborate a claim",
+      "corroborate testimony",
+      "independently corroborate"
+    ],
+    "senses": [
+      {
+        "pos": "verb",
+        "gram": "transitive",
+        "sep": "",
+        "d": "to provide evidence or information that supports a statement, theory, or finding.",
+        "e": "Two independent witnesses corroborated the police officer's account of the incident.",
+        "p": "\u062a\u0623\u06cc\u06cc\u062f \u06a9\u0631\u062f\u0646\u060c \u0645\u0648\u0627\u0641\u0642\u062a \u0642\u0631\u0627\u0631 \u062f\u0627\u062f\u0646 (\u0628\u0627 \u0634\u0648\u0627\u0647\u062f)",
+        "ep": "\u062f\u0648 \u0634\u0627\u0647\u062f \u0645\u0633\u062a\u0642\u0644 \u062f\u0631\u06af\u0632\u0627\u0631\u0634 \u0645\u0623\u0645\u0648\u0631 \u067e\u0644\u06cc\u0633 \u0627\u0632 \u0645\u0648\u0631\u062f \u0631\u0648\u06cc\u200c\u062f\u0627\u062f\u0634 \u062a\u0623\u06cc\u06cc\u062f \u06a9\u0631\u062f\u0646\u062f.",
+        "syn": ["confirm", "verify", "substantiate", "validate"],
+        "ant": ["contradict", "refute", "disprove"],
+        "prep": ["corroborate sth with sth"]
+      }
+    ]
+  },
+  {
+    "w": "fluctuate",
+    "ipa": "/\u02c8fl\u028ckt\u0283ue\u026at/",
+    "cefr": "B2",
+    "awl": true,
+    "fam": [
+      {"w": "fluctuation", "pos": "noun"},
+      {"w": "fluctuating", "pos": "adjective"}
+    ],
+    "collocations": [
+      "prices fluctuate",
+      "fluctuate between X and Y",
+      "temperature fluctuations",
+      "fluctuate wildly"
+    ],
+    "senses": [
+      {
+        "pos": "verb",
+        "gram": "intransitive",
+        "sep": "",
+        "d": "to change frequently in level, amount, or value, especially up and down.",
+        "e": "Energy prices fluctuated between $60 and $90 a barrel during the crisis.",
+        "p": "\u0646\u0648\u0633\u0627\u0646 \u062f\u0627\u0634\u062a\u0646\u060c \u062f\u0631 \u06af\u0631\u0641\u062a\u0646 \u0648 \u067e\u0627\u06cc\u06cc\u0646 \u0622\u0645\u062f\u0646",
+        "ep": "\u0642\u06cc\u0645\u062a \u0627\u0646\u0631\u0698\u06cc \u062f\u0631 \u0637\u0648\u0644 \u0628\u062d\u0631\u0627\u0646 \u0628\u06cc\u0646 \u06f6\u06f0 \u062a\u0627 \u06f9\u06f0 \u062f\u0644\u0627\u0631 \u062f\u0631 \u0647\u0631 \u0628\u0634\u06a9\u0647 \u0646\u0648\u0633\u0627\u0646 \u062f\u0627\u0634\u062a.",
+        "syn": ["vary", "oscillate", "swing"],
+        "ant": ["stabilize", "remain constant"],
+        "prep": ["fluctuate between", "fluctuate around"]
+      }
+    ]
+  },
+  {
+    "w": "exacerbate",
+    "ipa": "/\u026a\u0261\u02c8z\u00e6s\u0259be\u026at/",
+    "cefr": "C1",
+    "awl": true,
+    "fam": [
+      {"w": "exacerbation", "pos": "noun"}
+    ],
+    "collocations": [
+      "exacerbate the problem",
+      "exacerbate the situation",
+      "exacerbate tensions",
+      "worsen and exacerbate"
+    ],
+    "senses": [
+      {
+        "pos": "verb",
+        "gram": "transitive",
+        "sep": "",
+        "d": "to make a bad situation, problem, or feeling worse.",
+        "e": "The fuel shortage was exacerbated by the sudden cold weather.",
+        "p": "\u0628\u062f\u062a\u0631 \u06a9\u0631\u062f\u0646\u060c \u062f\u0634\u0648\u0627\u0631\u062a\u0631 \u06a9\u0631\u062f\u0646 (\u0645\u0634\u06a9\u0644 \u06cc\u0627 \u0648\u0636\u0639\u06cc\u062a \u0628\u062f \u0631\u0627)",
+        "ep": "\u06a9\u0645\u0628\u0648\u062f \u0633\u0648\u062e\u062a \u0628\u0627 \u0647\u0648\u0627\u06cc \u0633\u0631\u062f \u0646\u0627\u06af\u0647\u0627\u0646\u06cc \u0628\u062f\u062a\u0631 \u0634\u062f.",
+        "syn": ["worsen", "aggravate", "intensify", "compound"],
+        "ant": ["alleviate", "mitigate", "ease"],
+        "prep": ["be exacerbated by"]
+      }
+    ]
+  }
+]

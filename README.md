@@ -20,3 +20,10 @@ python3 ielts_pack.py
 ## لیست کلمات
 
 در انتهای `ielts_pack.py`، لیست `sample_ielts_words` را با واژگان دلخواه جایگزین کنید.
+
+## اپ اندروید (APK)
+
+- فایل آماده‌ی نصب: [`IELTS-Flashcards.apk`](IELTS-Flashcards.apk) — نسخه‌ی debug، امضاشده
+- سورس اپ (WebView): پوشه‌ی [`android/`](android/) — شامل `MainActivity.java`، رابط فارسی `index.html` و بسته‌ی اولیه‌ی ۴ کلمه
+- ساخت مجدد: `android/build_apk.sh` (بعد از به‌روزرسانی `android/assets/ielts-pack.json` با خروجی اسکریپت)
+- نصب: فایل APK را به گوشی منتقل کنید؛ برای اجرا اجازه‌ی «نصب از منابع ناشناس» لازم است.

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>IELTS Flashcards</title>
+<style>
+  :root { --bg:#f4f6fb; --card:#ffffff; --ink:#1c2333; --muted:#66708a; --accent:#3b6ef6; --ok:#1a9e6c; --line:#e3e7f2; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Tahoma,sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; background:var(--card); border-bottom:1px solid var(--line); padding:12px 16px; z-index:5; }
+  h1 { margin:0 0 10px; font-size:18px; }
+  #q { width:100%; padding:10px 14px; border:1px solid var(--line); border-radius:12px; font-size:15px; background:var(--bg); }
+  main { padding:14px 16px 80px; max-width:640px; margin:0 auto; }
+  .row { display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:10px; cursor:pointer; }
+  .row:active { background:#eef2ff; }
+  .w { font-size:17px; font-weight:700; direction:ltr; }
+  .ipa { color:var(--muted); font-size:13px; direction:ltr; }
+  .chip { margin-inline-start:auto; font-size:11px; padding:3px 8px; border-radius:99px; background:#e8edff; color:var(--accent); white-space:nowrap; }
+  .chip.awl { background:#e2f7ee; color:var(--ok); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--line); flex:none; }
+  .dot.done { background:var(--ok); }
+  .detail { position:fixed; inset:0; background:var(--bg); overflow-y:auto; z-index:10; display:none; }
+  .detail.open { display:block; }
+  .detail .bar { position:sticky; top:0; background:var(--card); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; align-items:center; gap:12px; }
+  .back { border:none; background:#eef1fb; width:36px; height:36px; border-radius:50%; font-size:18px; cursor:pointer; }
+  .sense { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .sense .pos { display:inline-block; font-size:12px; color:var(--accent); background:#e8edff; border-radius:8px; padding:2px 8px; margin-bottom:8px; direction:ltr; }
+  .sense p { margin:6px 0; font-size:15px; line-height:1.7; }
+  .sense .fa { color:#31405f; }
+  .ex { color:var(--muted); font-style:italic; direction:ltr; text-align:left; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .tag { font-size:12px; border:1px solid var(--line); border-radius:8px; padding:3px 8px; direction:ltr; }
+  .tag.syn { border-color:#cde9dc; color:var(--ok); }
+  .tag.ant { border-color:#f3d2d2; color:#c24545; }
+  .learn { border:none; border-radius:12px; padding:10px 16px; font-size:14px; cursor:pointer; background:#eef1fb; color:var(--ink); }
+  .learn.on { background:var(--ok); color:#fff; }
+  .famline, .colloc { font-size:13px; color:var(--muted); direction:ltr; text-align:left; line-height:1.8; }
+  .empty { text-align:center; color:var(--muted); padding:40px 20px; line-height:1.8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IELTS Flashcards</h1>
+  <input id="q" type="search" placeholder="جست‌وجوی کلمه…">
+</header>
+<main id="list"></main>
+
+<div class="detail" id="detail">
+  <div class="bar">
+    <button class="back" onclick="closeDetail()">‹</button>
+    <div style="flex:1">
+      <div class="w" id="dw" style="font-size:20px"></div>
+      <div class="ipa" id="dipa"></div>
+    </div>
+    <button class="learn" id="learnBtn" onclick="toggleLearn()">یاد گرفتم</button>
+  </div>
+  <main>
+    <div id="dbody"></div>
+  </main>
+</div>
+
+<script>
+let PACK = [];
+let DONE = JSON.parse(localStorage.getItem('done') || '{}');
+let current = null;
+
+function norm(x) { return (x || '').toString().toLowerCase().trim(); }
+
+function load() {
+  fetch('ielts-pack.json')
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => { PACK = Array.isArray(j) ? j : []; render(); })
+    .catch(() => {
+      document.getElementById('list').innerHTML =
+        '<div class="empty">فایل <b>ielts-pack.json</b> پیدا نشد.<br>خروجی اسکریپت را در پوشه‌ی assets قرار دهید و اپ را دوباره بسازید.</div>';
+    });
+}
+
+function render() {
+  const q = norm(document.getElementById('q').value);
+  const list = document.getElementById('list');
+  const items = PACK.filter(c => !q || norm(c.w).includes(q) || (c.senses || []).some(s => norm(s.d).includes(q)));
+  if (!items.length) { list.innerHTML = '<div class="empty">چیزی یافت نشد.</div>'; return; }
+  list.innerHTML = '';
+  items.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'row';
+    const chips = (c.awl ? '<span class="chip awl">AWL</span>' : '') +
+                  (c.cefr ? '<span class="chip">' + c.cefr + '</span>' : '');
+    div.innerHTML = '<span class="dot ' + (DONE[c.w] ? 'done' : '') + '"></span>' +
+      '<span><span class="w">' + c.w + '</span><br><span class="ipa">' + (c.ipa || '') + '</span></span>' + chips;
+    div.onclick = () => openDetail(c);
+    list.appendChild(div);
+  });
+}
+
+function openDetail(c) {
+  current = c;
+  document.getElementById('dw').textContent = c.w;
+  document.getElementById('dipa').textContent = c.ipa || '';
+  const lb = document.getElementById('learnBtn');
+  lb.className = 'learn' + (DONE[c.w] ? ' on' : '');
+  lb.textContent = DONE[c.w] ? '✓ یاد گرفتم' : 'یاد گرفتم';
+  const b = document.getElementById('dbody');
+  b.innerHTML = '';
+  (c.senses || []).forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'sense';
+    let html = '<span class="pos">' + [s.pos, s.gram].filter(Boolean).join(' · ') + '</span>' +
+      '<p class="fa">' + (s.p || '') + '</p>' +
+      '<p>' + (s.d || '') + '</p>' +
+      (s.e ? '<p class="ex">' + s.e + '</p>' : '') +
+      (s.ep ? '<p class="fa" style="color:var(--muted)">' + s.ep + '</p>' : '');
+    const tags = (s.syn || []).map(t => '<span class="tag syn">' + t + '</span>').join('') +
+                 (s.ant || []).map(t => '<span class="tag ant">' + t + '</span>').join('') +
+                 (s.prep || []).map(t => '<span class="tag">' + t + '</span>').join('');
+    if (tags) html += '<div class="tags">' + tags + '</div>';
+    d.innerHTML = html;
+    b.appendChild(d);
+  });
+  if ((c.collocations || []).length) {
+    const d = document.createElement('div');
+    d.className = 'sense';
+    d.innerHTML = '<span class="pos">collocations</span><div class="colloc">' +
+      c.collocations.map(x => '• ' + x).join('<br>') + '</div>';
+    b.appendChild(d);
+  }
+  if ((c.fam || []).length) {
+    const d = document.createElement('div');
+    d.className = 'sense';
+    d.innerHTML = '<span class="pos">word family</span><div class="famline">' +
+      c.fam.map(f => '• ' + f.w + ' <i>(' + f.pos + ')</i>').join('<br>') + '</div>';
+    b.appendChild(d);
+  }
+  document.getElementById('detail').classList.add('open');
+}
+
+function closeDetail() { document.getElementById('detail').classList.remove('open'); }
+
+function toggleLearn() {
+  if (!current) return;
+  if (DONE[current.w]) delete DONE[current.w]; else DONE[current.w] = 1;
+  localStorage.setItem('done', JSON.stringify(DONE));
+  const on = !!DONE[current.w];
+  const lb = document.getElementById('learnBtn');
+  lb.className = 'learn' + (on ? ' on' : '');
+  lb.textContent = on ? '✓ یاد گرفتم' : 'یاد گرفتم';
+  render();
+}
+
+document.getElementById('q').addEventListener('input', render);
+load();
+</script>
+</body>
+</html>
