@@ -10,15 +10,13 @@ python3 - <<'PY'
 import json, re
 html = open('assets/index.html', encoding='utf-8').read()
 pack = json.load(open('assets/ielts-pack.json', encoding='utf-8'))
-inline = 'let EMBEDDED_PACK = ' + json.dumps(pack, ensure_ascii=False) + ';'
-pat = re.compile(r'(?:let\s+)?EMBEDDED_PACK\s*=\s*\[')
+inline = 'var EMBEDDED_PACK = ' + json.dumps(pack, ensure_ascii=False) + ';'
+pat = re.compile(r'(?:var\s+)?(?:let\s+)?EMBEDDED_PACK\s*=\s*')
 m = pat.search(html)
 assert m, 'EMBEDDED_PACK assignment not found in index.html'
 dec = json.JSONDecoder()
-obj, end = dec.raw_decode(html[m.end()-1:])
-html = html[:m.start()] + inline + html[m.end()-1+end:]
-if html[m.end():m.end()+1] == ';':
-    html = html[:m.end()] + html[m.end()+1:]
+obj, end = dec.raw_decode(html[m.end():])
+html = html[:m.start()] + inline + html[m.end()+end:]
 assert len(pat.findall(html)) == 1, 'duplicate EMBEDDED_PACK assignments'
 open('assets/index.html', 'w', encoding='utf-8').write(html)
 print('pack embedded:', len(pack), 'cards')
