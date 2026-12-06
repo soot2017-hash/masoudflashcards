@@ -61,9 +61,16 @@
 </div>
 
 <script>
+window.onerror = function (msg, src, line) {
+  const el = document.getElementById('list');
+  if (el) el.innerHTML = '<div class="empty" style="color:#c24545">خطای جاوااسکریپت:<br>' + msg + '<br>line ' + line + '</div>';
+};
+
 let PACK = [];
 let DONE = JSON.parse(localStorage.getItem('done') || '{}');
 let current = null;
+let EMBEDDED_PACK = null;
+EMBEDDED_PACK = [{"w": "mitigate", "ipa": "/ˈmɪtɪɡeɪt/", "cefr": "C1", "awl": true, "fam": [{"w": "mitigation", "pos": "noun"}, {"w": "mitigating", "pos": "adjective"}, {"w": "unmitigated", "pos": "adjective"}], "collocations": ["mitigate the risk", "mitigate the impact", "mitigate climate change", "measures to mitigate", "mitigating circumstances"], "senses": [{"pos": "verb", "gram": "transitive", "sep": "", "d": "to make something bad, such as harm, pain, or risk, less severe or serious.", "e": "Governments introduced new policies to mitigate the effects of climate change.", "p": "کاهاندن، تخفیف کردن (آسیب، ریسک یا شدت یک موضوع منفی را)", "ep": "دولت‌ها سیاست‌های جدیدی برای کاهش تأثیرات تغییرات اقلیمی وارد کردند.", "syn": ["alleviate", "reduce", "lessen", "diminish"], "ant": ["worsen", "aggravate", "exacerbate"], "prep": ["mitigate sth by doing sth"]}]}, {"w": "corroborate", "ipa": "/kəˈrɒbəreɪt/", "cefr": "C2", "awl": true, "fam": [{"w": "corroboration", "pos": "noun"}, {"w": "corroborative", "pos": "adjective"}, {"w": "corroborating", "pos": "adjective"}], "collocations": ["corroborate evidence", "corroborate a claim", "corroborate testimony", "independently corroborate"], "senses": [{"pos": "verb", "gram": "transitive", "sep": "", "d": "to provide evidence or information that supports a statement, theory, or finding.", "e": "Two independent witnesses corroborated the police officer's account of the incident.", "p": "تأیید کردن، موافقت قرار دادن (با شواهد)", "ep": "دو شاهد مستقل درگزارش مأمور پلیس از مورد روی‌دادش تأیید کردند.", "syn": ["confirm", "verify", "substantiate", "validate"], "ant": ["contradict", "refute", "disprove"], "prep": ["corroborate sth with sth"]}]}, {"w": "fluctuate", "ipa": "/ˈflʌktʃueɪt/", "cefr": "B2", "awl": true, "fam": [{"w": "fluctuation", "pos": "noun"}, {"w": "fluctuating", "pos": "adjective"}], "collocations": ["prices fluctuate", "fluctuate between X and Y", "temperature fluctuations", "fluctuate wildly"], "senses": [{"pos": "verb", "gram": "intransitive", "sep": "", "d": "to change frequently in level, amount, or value, especially up and down.", "e": "Energy prices fluctuated between $60 and $90 a barrel during the crisis.", "p": "نوسان داشتن، در گرفتن و پایین آمدن", "ep": "قیمت انرژی در طول بحران بین ۶۰ تا ۹۰ دلار در هر بشکه نوسان داشت.", "syn": ["vary", "oscillate", "swing"], "ant": ["stabilize", "remain constant"], "prep": ["fluctuate between", "fluctuate around"]}]}, {"w": "exacerbate", "ipa": "/ɪɡˈzæsəbeɪt/", "cefr": "C1", "awl": true, "fam": [{"w": "exacerbation", "pos": "noun"}], "collocations": ["exacerbate the problem", "exacerbate the situation", "exacerbate tensions", "worsen and exacerbate"], "senses": [{"pos": "verb", "gram": "transitive", "sep": "", "d": "to make a bad situation, problem, or feeling worse.", "e": "The fuel shortage was exacerbated by the sudden cold weather.", "p": "بدتر کردن، دشوارتر کردن (مشکل یا وضعیت بد را)", "ep": "کمبود سوخت با هوای سرد ناگهانی بدتر شد.", "syn": ["worsen", "aggravate", "intensify", "compound"], "ant": ["alleviate", "mitigate", "ease"], "prep": ["be exacerbated by"]}]}];
 
 function norm(x) { return (x || '').toString().toLowerCase().trim(); }
 
@@ -99,6 +106,12 @@ function loadWithXhr() {
 }
 
 function load() {
+  document.getElementById('list').innerHTML = '<div class="empty">در حال بارگذاری…</div>';
+  if (Array.isArray(EMBEDDED_PACK) && EMBEDDED_PACK.length) {
+    PACK = EMBEDDED_PACK;
+    render();
+    return;
+  }
   if (typeof fetch === 'function') {
     fetch('ielts-pack.json')
       .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
