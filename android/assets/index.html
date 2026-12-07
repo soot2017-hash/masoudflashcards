@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>دیکشنری آیلتس (نسخه وب)</title>
+  <title>دیکشنری آیلتس (آفلاین + آنلاین)</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -14,7 +14,15 @@
       padding: 20px;
     }
     .container { max-width: 820px; margin: 0 auto; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .toolbar > * { margin: 0 0 10px 10px; }
     .search-box {
+      flex: 1 1 280px;
       width: 100%;
       padding: 14px 16px;
       font-size: 16px;
@@ -23,16 +31,26 @@
       background: #ffffff;
       direction: ltr;
       text-align: left;
-      margin-bottom: 16px;
     }
     .search-box:focus { outline: none; border-color: #5b21b6; }
+    .select-accent {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 2px solid #e5e7eb;
+      background: #ffffff;
+      color: #1e1b4b;
+      font-size: 14px;
+      cursor: pointer;
+    }
     .meta-bar {
       display: flex;
       justify-content: space-between;
+      flex-wrap: wrap;
       font-size: 13px;
       color: #6b7280;
       margin-bottom: 14px;
     }
+    .meta-bar > * { margin: 0 0 8px 8px; }
     .card {
       background: #ffffff;
       border: 1px solid #e5e7eb;
@@ -40,12 +58,23 @@
       padding: 16px;
       margin-bottom: 12px;
     }
+    .card.online-preview {
+      background: #faf5ff;
+      border: 1.5px dashed #c4b5fd;
+    }
     .ltr { direction: ltr; text-align: left; }
     .rtl { direction: rtl; text-align: right; }
-    .word-head { display: flex; flex-wrap: wrap; align-items: baseline; }
+    .word-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .word-head > * { margin: 0 0 10px 10px; }
+    .word-left { display: flex; flex-wrap: wrap; align-items: center; }
+    .word-left > * { margin: 0 0 10px 10px; }
     .word { font-size: 22px; font-weight: 700; color: #5b21b6; }
     .ipa { color: #6b7280; font-size: 14px; }
-    .word-head .ipa, .word-head .badge { margin-left: 10px; }
     .badge {
       background: #ede9fe;
       color: #5b21b6;
@@ -54,10 +83,30 @@
       font-size: 12px;
       font-weight: 600;
     }
+    .btn-tts, .btn-add {
+      border: 1px solid #ddd6fe;
+      background: #ede9fe;
+      color: #5b21b6;
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-tts:hover, .btn-add:hover { background: #ddd6fe; }
+    .btn-add.primary {
+      background: #5b21b6;
+      color: #ffffff;
+      border-color: #5b21b6;
+    }
+    .btn-add.primary:hover { opacity: 0.92; }
+    .btn-tts.sm { padding: 2px 8px; font-size: 11px; margin-left: 6px; }
     .sense { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
     .pos { font-size: 12px; font-weight: 700; color: #5b21b6; text-transform: uppercase; }
     .def { margin: 4px 0; font-size: 15px; }
-    .ex { color: #374151; font-style: italic; font-size: 14px; margin: 4px 0; }
+    .ex-row { display: flex; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+    .ex-row > * { margin: 0 6px 6px 0; }
+    .ex { color: #374151; font-style: italic; font-size: 14px; }
     .fa { color: #111827; font-size: 14px; margin: 4px 0; }
     .tags { display: flex; flex-wrap: wrap; margin-top: 6px; }
     .tag {
@@ -66,30 +115,149 @@
       padding: 2px 8px;
       border-radius: 6px;
       font-size: 12px;
-      margin: 0 3px 6px 0;
+      margin: 0 6px 6px 0;
+    }
+    .online-banner {
+      font-size: 12px;
+      color: #5b21b6;
+      margin-bottom: 8px;
+      font-weight: 600;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <input
-      id="searchInput"
-      class="search-box"
-      type="search"
-      placeholder="Search word, family, synonym, definition, or Persian meaning..."
-      autocomplete="off"
-    />
+    <div class="toolbar">
+      <input
+        id="searchInput"
+        class="search-box"
+        type="search"
+        placeholder="Search IELTS pack, saved words, or look up any English word online..."
+        autocomplete="off"
+      />
+      <select id="accentSelect" class="select-accent" aria-label="لهجه تلفظ">
+        <option value="en-GB" selected>British (en-GB)</option>
+        <option value="en-US">American (en-US)</option>
+      </select>
+    </div>
     <div class="meta-bar">
       <span id="statusText">در حال بارگذاری...</span>
-      <span>آفلاین و بدون نیاز به سرور جستجو</span>
+      <span id="ttsStatus">پخش تلفظ آماده است</span>
     </div>
     <div id="results"></div>
   </div>
 
   <script>
-    var allCards = [];
+    var CUSTOM_STORAGE_KEY = "ielts_custom_cards_v1";
+    var allBasePackCards = [];
+    var customCards = [];
+    var currentOnlinePreview = null;
+    var searchDebounceTimer = null;
 
     var EMBEDDED_PACK = [{"w": "mitigate", "ipa": "/ˈmɪtɪɡeɪt/", "cefr": "C1", "awl": true, "fam": [{"w": "mitigation", "pos": "noun"}, {"w": "mitigating", "pos": "adjective"}, {"w": "unmitigated", "pos": "adjective"}], "collocations": ["mitigate the risk", "mitigate the impact", "mitigate climate change", "measures to mitigate", "mitigating circumstances"], "senses": [{"pos": "verb", "gram": "transitive", "sep": "", "d": "to make something bad, such as harm, pain, or risk, less severe or serious.", "e": "Governments introduced new policies to mitigate the effects of climate change.", "p": "کاهاندن، تخفیف کردن (آسیب، ریسک یا شدت یک موضوع منفی را)", "ep": "دولت‌ها سیاست‌های جدیدی برای کاهش تأثیرات تغییرات اقلیمی وارد کردند.", "syn": ["alleviate", "reduce", "lessen", "diminish"], "ant": ["worsen", "aggravate", "exacerbate"], "prep": ["mitigate sth by doing sth"]}]}, {"w": "corroborate", "ipa": "/kəˈrɒbəreɪt/", "cefr": "C2", "awl": true, "fam": [{"w": "corroboration", "pos": "noun"}, {"w": "corroborative", "pos": "adjective"}, {"w": "corroborating", "pos": "adjective"}], "collocations": ["corroborate evidence", "corroborate a claim", "corroborate testimony", "independently corroborate"], "senses": [{"pos": "verb", "gram": "transitive", "sep": "", "d": "to provide evidence or information that supports a statement, theory, or finding.", "e": "Two independent witnesses corroborated the police officer's account of the incident.", "p": "تأیید کردن، موافقت قرار دادن (با شواهد)", "ep": "دو شاهد مستقل درگزارش مأمور پلیس از مورد روی‌دادش تأیید کردند.", "syn": ["confirm", "verify", "substantiate", "validate"], "ant": ["contradict", "refute", "disprove"], "prep": ["corroborate sth with sth"]}]}, {"w": "fluctuate", "ipa": "/ˈflʌktʃueɪt/", "cefr": "B2", "awl": true, "fam": [{"w": "fluctuation", "pos": "noun"}, {"w": "fluctuating", "pos": "adjective"}], "collocations": ["prices fluctuate", "fluctuate between X and Y", "temperature fluctuations", "fluctuate wildly"], "senses": [{"pos": "verb", "gram": "intransitive", "sep": "", "d": "to change frequently in level, amount, or value, especially up and down.", "e": "Energy prices fluctuated between $60 and $90 a barrel during the crisis.", "p": "نوسان داشتن، در گرفتن و پایین آمدن", "ep": "قیمت انرژی در طول بحران بین ۶۰ تا ۹۰ دلار در هر بشکه نوسان داشت.", "syn": ["vary", "oscillate", "swing"], "ant": ["stabilize", "remain constant"], "prep": ["fluctuate between", "fluctuate around"]}]}, {"w": "exacerbate", "ipa": "/ɪɡˈzæsəbeɪt/", "cefr": "C1", "awl": true, "fam": [{"w": "exacerbation", "pos": "noun"}], "collocations": ["exacerbate the problem", "exacerbate the situation", "exacerbate tensions", "worsen and exacerbate"], "senses": [{"pos": "verb", "gram": "transitive", "sep": "", "d": "to make a bad situation, problem, or feeling worse.", "e": "The fuel shortage was exacerbated by the sudden cold weather.", "p": "بدتر کردن، دشوارتر کردن (مشکل یا وضعیت بد را)", "ep": "کمبود سوخت با هوای سرد ناگهانی بدتر شد.", "syn": ["worsen", "aggravate", "intensify", "compound"], "ant": ["alleviate", "mitigate", "ease"], "prep": ["be exacerbated by"]}]}, {"w": "proliferate", "ipa": "/prəˈlɪfəreɪt/", "cefr": "C1", "awl": true, "fam": [{"w": "proliferation", "pos": "noun"}, {"w": "proliferative", "pos": "adjective"}], "collocations": ["proliferate rapidly", "proliferate worldwide", "weapons proliferate", "cells proliferate", "proliferate in number"], "senses": [{"pos": "verb", "gram": "intransitive", "d": "to increase rapidly in number or spread to many places", "e": "Online news sources have proliferated over the past decade.", "p": "به‌سرعت افزایش یافتن یا در مکان‌های بسیاری گسترش پیدا کردن", "ep": "منابع خبری آنلاین در دههٔ گذشته به‌سرعت افزایش یافته‌اند.", "syn": ["multiply", "mushroom", "spread", "expand"], "ant": ["decline", "dwindle", "decrease"], "prep": ["proliferate in", "proliferate across"], "sep": "none"}]}, {"w": "substantiate", "ipa": "/səbˈstænʃieɪt/", "cefr": "C1", "awl": true, "fam": [{"w": "substantiation", "pos": "noun"}, {"w": "substantive", "pos": "adjective"}, {"w": "substantially", "pos": "adverb"}], "collocations": ["substantiate a claim", "substantiate an allegation", "substantiate an argument", "substantiate a theory", "substantiate findings"], "senses": [{"pos": "verb", "gram": "transitive", "d": "to support a claim, idea, or allegation with evidence", "e": "The researchers could not substantiate their conclusions with the available data.", "p": "با ارائهٔ شواهد از یک ادعا، ایده یا اتهام پشتیبانی کردن", "ep": "پژوهشگران نتوانستند با داده‌های موجود از نتیجه‌گیری‌های خود پشتیبانی کنند.", "syn": ["support", "verify", "confirm", "corroborate"], "ant": ["contradict", "disprove", "refute"], "prep": [], "sep": "none"}]}, {"w": "ambiguous", "ipa": "/æmˈbɪɡjuəs/", "cefr": "C1", "awl": true, "fam": [{"w": "ambiguity", "pos": "noun"}, {"w": "ambiguously", "pos": "adverb"}, {"w": "unambiguous", "pos": "adjective"}, {"w": "unambiguously", "pos": "adverb"}], "collocations": ["ambiguous meaning", "ambiguous statement", "ambiguous evidence", "remain ambiguous", "deliberately ambiguous"], "senses": [{"pos": "adjective", "gram": "", "d": "having more than one possible meaning, so that it is unclear what is intended", "e": "The wording of the policy is ambiguous and has led to different interpretations.", "p": "دارای بیش از یک معنی احتمالی و در نتیجه نامشخص", "ep": "عبارت‌بندی این سیاست مبهم است و به برداشت‌های متفاوتی انجامیده است.", "syn": ["unclear", "equivocal", "vague", "indeterminate"], "ant": ["clear", "explicit", "unambiguous"], "prep": [], "sep": ""}]}, {"w": "prevalent", "ipa": "/ˈprevələnt/", "cefr": "C1", "awl": true, "fam": [{"w": "prevalence", "pos": "noun"}, {"w": "prevail", "pos": "verb"}, {"w": "prevailing", "pos": "adjective"}], "collocations": ["widely prevalent", "prevalent among young people", "prevalent in society", "a prevalent view", "become prevalent"], "senses": [{"pos": "adjective", "gram": "", "d": "common or widespread in a particular place, group, or period", "e": "Remote working has become increasingly prevalent in many industries.", "p": "رایج یا گسترده در مکان، گروه یا دوره‌ای مشخص", "ep": "کار از راه دور در بسیاری از صنایع به‌طور فزاینده‌ای رایج شده است.", "syn": ["common", "widespread", "ubiquitous", "dominant"], "ant": ["rare", "uncommon", "scarce"], "prep": ["prevalent among", "prevalent in"], "sep": ""}]}, {"w": "inherent", "ipa": "/ɪnˈhɪərənt/", "cefr": "C1", "awl": true, "fam": [{"w": "inherently", "pos": "adverb"}, {"w": "inherit", "pos": "verb"}, {"w": "inheritance", "pos": "noun"}], "collocations": ["inherent risk", "inherent rights", "inherent qualities", "inherent limitations", "inherent in something"], "senses": [{"pos": "adjective", "gram": "", "d": "Existing as a natural or permanent part of something; impossible to separate from it.", "e": "There are inherent risks in investing in a new technology.", "p": "ذاتی و جدایی‌ناپذیر؛ چیزی که به‌طور طبیعی بخشی از چیز دیگری است", "ep": "سرمایه‌گذاری در فناوری جدید خطرهای ذاتی دارد.", "syn": ["intrinsic", "innate", "built-in", "essential"], "ant": ["acquired", "extrinsic", "external"], "prep": ["inherent in"], "sep": ""}]}, {"w": "arbitrary", "ipa": "/ˈɑːbɪtrəri/", "cefr": "C1", "awl": true, "fam": [{"w": "arbitrarily", "pos": "adverb"}, {"w": "arbitrariness", "pos": "noun"}, {"w": "arbitrate", "pos": "verb"}, {"w": "arbitration", "pos": "noun"}], "collocations": ["arbitrary decision", "arbitrary choice", "arbitrary rules", "arbitrary distinction", "seemingly arbitrary"], "senses": [{"pos": "adjective", "gram": "", "d": "Based on personal choice or chance rather than on a clear reason or system.", "e": "The boundary between the two regions was drawn in an arbitrary way.", "p": "دلبخواهی؛ مبتنی بر انتخاب شخصی یا شانس، نه بر دلیل یا نظامی روشن", "ep": "مرز میان دو منطقه به‌شکلی دلبخواهی ترسیم شد.", "syn": ["random", "capricious", "subjective", "unreasoned"], "ant": ["systematic", "rational", "principled"], "prep": ["arbitrary in"], "sep": ""}]}, {"w": "coherent", "ipa": "/kəʊˈhɪərənt/", "cefr": "C1", "awl": true, "fam": [{"w": "coherence", "pos": "noun"}, {"w": "coherently", "pos": "adverb"}, {"w": "cohere", "pos": "verb"}, {"w": "incoherent", "pos": "adjective"}], "collocations": ["coherent argument", "coherent explanation", "coherent account", "coherent policy", "logically coherent"], "senses": [{"pos": "adjective", "gram": "", "d": "Clear and logically connected, so that the parts form a consistent whole.", "e": "The report presents a coherent explanation of the causes of unemployment.", "p": "منسجم و روشن؛ به‌گونه‌ای که اجزا پیوند منطقی دارند و کلیتی یکپارچه می‌سازند", "ep": "این گزارش توضیحی منسجم دربارهٔ علل بیکاری ارائه می‌دهد.", "syn": ["logical", "consistent", "well-organised", "understandable"], "ant": ["incoherent", "illogical", "confused"], "prep": ["coherent with"], "sep": ""}]}, {"w": "empirical", "ipa": "/ɪmˈpɪrɪkəl/", "cefr": "C1", "awl": true, "fam": [{"w": "empirically", "pos": "adverb"}, {"w": "empiricism", "pos": "noun"}, {"w": "empiricist", "pos": "noun"}, {"w": "empiric", "pos": "adjective"}], "collocations": ["empirical evidence", "empirical research", "empirical data", "empirical study", "empirical findings"], "senses": [{"pos": "adjective", "gram": "", "d": "Based on information obtained through observation, experiments, or practical experience rather than theory alone.", "e": "The researchers collected empirical evidence from a survey of 2,000 households.", "p": "تجربی؛ مبتنی بر داده‌های حاصل از مشاهده، آزمایش یا تجربهٔ عملی، نه فقط نظریه", "ep": "پژوهشگران از نظرسنجیِ ۲۰۰۰ خانوار شواهد تجربی گردآوری کردند.", "syn": ["observational", "evidence-based", "experimental", "factual"], "ant": ["theoretical", "speculative", "abstract"], "prep": ["empirical evidence for"], "sep": ""}]}, {"w": "facilitate", "ipa": "/fəˈsɪlɪteɪt/", "cefr": "C1", "awl": true, "fam": [{"w": "facilitation", "pos": "noun"}, {"w": "facilitator", "pos": "noun"}, {"w": "facilitative", "pos": "adjective"}], "collocations": ["facilitate communication", "facilitate access to", "facilitate the process", "facilitate learning", "facilitate change"], "senses": [{"pos": "verb", "gram": "transitive", "d": "To make an action or process easier or more likely to happen.", "e": "Digital platforms can facilitate communication between students and teachers.", "p": "انجام دادن یک کار یا پیش رفتن یک فرایند را آسان‌تر یا محتمل‌تر کردن", "ep": "پلتفرم‌های دیجیتال می‌توانند ارتباط میان دانش‌آموزان و معلمان را آسان‌تر کنند.", "syn": ["enable", "ease", "assist", "promote"], "ant": ["hinder", "impede", "obstruct"], "prep": [], "sep": "insep"}]}, {"w": "hypothesis", "ipa": "/haɪˈpɒθəsɪs/", "cefr": "C1", "awl": true, "fam": [{"w": "hypothesise", "pos": "verb"}, {"w": "hypothetical", "pos": "adjective"}, {"w": "hypothetically", "pos": "adverb"}], "collocations": ["formulate a hypothesis", "test a hypothesis", "support a hypothesis", "reject a hypothesis", "working hypothesis"], "senses": [{"pos": "noun", "gram": "", "d": "An idea or explanation based on limited evidence that can be tested through research or observation.", "e": "The researchers tested the hypothesis that regular exercise improves sleep quality.", "p": "ایده یا توضیحی مبتنی بر شواهد محدود که می‌توان آن را با پژوهش یا مشاهده آزمایش کرد", "ep": "پژوهشگران این فرضیه را آزمودند که ورزش منظم کیفیت خواب را بهبود می‌بخشد.", "syn": ["theory", "proposition", "assumption"], "ant": [], "prep": ["hypothesis that"], "sep": "none"}]}, {"w": "inevitable", "ipa": "/ɪnˈevɪtəbl/", "cefr": "B2", "awl": true, "fam": [{"w": "inevitability", "pos": "noun"}, {"w": "inevitably", "pos": "adverb"}], "collocations": ["inevitable consequence", "inevitable result", "seem inevitable", "almost inevitable", "make something inevitable"], "senses": [{"pos": "adjective", "gram": "", "d": "Certain to happen and impossible to avoid.", "e": "As the population grows, increased demand for housing seems inevitable.", "p": "قطعی و اجتناب‌ناپذیر", "ep": "با افزایش جمعیت، افزایش تقاضا برای مسکن اجتناب‌ناپذیر به نظر می‌رسد.", "syn": ["unavoidable", "certain", "inescapable"], "ant": ["avoidable", "preventable", "uncertain"], "prep": [], "sep": "none"}]}, {"w": "integral", "ipa": "/ˈɪntɪɡrəl/", "cefr": "C1", "awl": true, "fam": [{"w": "integrate", "pos": "verb"}, {"w": "integration", "pos": "noun"}, {"w": "integrated", "pos": "adjective"}, {"w": "integrally", "pos": "adverb"}], "collocations": ["integral part", "integral component", "integral role", "integral to the process", "an integral element"], "senses": [{"pos": "adjective", "gram": "", "d": "Necessary and forming an important part of something.", "e": "Public transport is an integral part of the city’s infrastructure.", "p": "ضروری و بخش مهمی از چیزی", "ep": "حمل‌ونقل عمومی بخش جدایی‌ناپذیری از زیرساخت شهر است.", "syn": ["essential", "fundamental", "vital", "necessary"], "ant": ["inessential", "optional", "peripheral"], "prep": ["integral to"], "sep": "none"}]}, {"w": "nuance", "ipa": "/ˈnjuːɑːns/", "cefr": "C1", "awl": false, "fam": [{"w": "nuanced", "pos": "adjective"}], "collocations": ["subtle nuance", "cultural nuance", "nuance of meaning", "capture the nuance", "appreciate the nuances"], "senses": [{"pos": "noun", "gram": "", "d": "A small but important difference in meaning, feeling, or expression.", "e": "The translation captures the subtle nuances of the original poem.", "p": "تفاوتی ظریف اما مهم در معنا، احساس یا بیان", "ep": "این ترجمه ظرافت‌های معنایی شعر اصلی را به‌خوبی منتقل می‌کند.", "syn": ["subtlety", "distinction", "shade"], "ant": ["similarity", "sameness"], "prep": ["nuance of"], "sep": "none"}, {"pos": "verb", "gram": "transitive", "d": "To express or describe something with careful attention to its subtle differences.", "e": "The report nuances the debate by presenting evidence from both sides.", "p": "بیان یا توصیف چیزی با توجه به تفاوت‌های ظریف آن", "ep": "این گزارش با ارائه شواهدی از هر دو طرف، بحث را دقیق‌تر و چندوجهی‌تر می‌کند.", "syn": ["qualify", "refine", "subtle"], "ant": [], "prep": [], "sep": "none"}]}, {"w": "paradigm", "ipa": "/ˈpærədaɪm/", "cefr": "C1", "awl": true, "fam": [{"w": "paradigmatic", "pos": "adjective"}, {"w": "paradigmatically", "pos": "adverb"}], "collocations": ["new paradigm", "paradigm shift", "dominant paradigm", "theoretical paradigm", "paradigm of research"], "senses": [{"pos": "noun", "gram": "", "d": "A set of ideas, beliefs, or methods that shapes how a subject is understood or studied.", "e": "The discovery led to a paradigm shift in medical research.", "p": "مجموعه‌ای از ایده‌ها، باورها یا روش‌ها که شیوهٔ درک یا مطالعهٔ یک موضوع را شکل می‌دهد", "ep": "این کشف باعث تغییری بنیادین در الگوی پژوهش پزشکی شد.", "syn": ["framework", "model", "pattern"], "ant": ["exception"], "prep": ["paradigm of"], "sep": "none"}, {"pos": "noun", "gram": "", "d": "A typical example or pattern of something.", "e": "The city became a paradigm of sustainable urban planning.", "p": "نمونه یا الگوی شاخص چیزی", "ep": "این شهر به نمونه‌ای شاخص از برنامه‌ریزی شهری پایدار تبدیل شد.", "syn": ["example", "archetype", "model"], "ant": ["anomaly"], "prep": ["paradigm of"], "sep": "none"}]}, {"w": "plausible", "ipa": "/ˈplɔːzəbəl/", "cefr": "C1", "awl": true, "fam": [{"w": "plausibility", "pos": "noun"}, {"w": "plausibly", "pos": "adverb"}, {"w": "implausible", "pos": "adjective"}, {"w": "implausibility", "pos": "noun"}], "collocations": ["plausible explanation", "plausible theory", "plausible reason", "seem plausible", "highly plausible"], "senses": [{"pos": "adjective", "gram": "", "d": "Reasonable and likely to be true or successful, although not proved.", "e": "Researchers have offered a plausible explanation for the decline in bee populations.", "p": "معقول و احتمالاً درست یا موفق، هرچند اثبات‌نشده", "ep": "پژوهشگران توضیحی معقول برای کاهش جمعیت زنبورها ارائه کرده‌اند.", "syn": ["credible", "believable", "convincing", "reasonable"], "ant": ["implausible", "unconvincing", "unlikely"], "prep": [], "sep": "none"}]}, {"w": "scrutiny", "ipa": "/ˈskruːtəni/", "cefr": "C1", "awl": true, "fam": [{"w": "scrutinise", "pos": "verb"}], "collocations": ["close scrutiny", "careful scrutiny", "public scrutiny", "come under scrutiny", "subject to scrutiny"], "senses": [{"pos": "noun", "gram": "", "d": "Careful and detailed examination of something, especially to find problems or check whether it is acceptable.", "e": "The proposed policy came under close scrutiny from independent experts.", "p": "بررسی دقیق و موشکافانهٔ چیزی، به‌ویژه برای یافتن ایرادها یا سنجیدن پذیرفتنی بودن آن", "ep": "این سیاست پیشنهادی از سوی کارشناسان مستقل به‌دقت بررسی شد.", "syn": ["examination", "inspection", "analysis", "review"], "ant": ["neglect", "oversight"], "prep": ["scrutiny of", "under scrutiny"], "sep": "none"}]}, {"w": "advocate", "ipa": "/ˈædvəkeɪt/; /ˈædvəkət/", "cefr": "C1", "awl": true, "fam": [{"w": "advocacy", "pos": "noun"}, {"w": "advocative", "pos": "adjective"}], "collocations": ["advocate a policy", "advocate for change", "strongly advocate", "an advocate of human rights", "a vocal advocate"], "senses": [{"pos": "verb", "gram": "transitive", "d": "to publicly support or recommend an idea, policy, or action", "e": "Many researchers advocate stricter controls on air pollution.", "p": "به‌طور علنی از یک ایده، سیاست یا اقدام حمایت یا آن را توصیه کردن", "ep": "بسیاری از پژوهشگران از کنترل‌های سخت‌گیرانه‌تر بر آلودگی هوا حمایت می‌کنند.", "syn": ["support", "promote", "recommend", "champion"], "ant": ["oppose", "reject", "condemn"], "prep": ["advocate for something", "advocate something"], "sep": "none"}, {"pos": "noun", "gram": "", "d": "a person who publicly supports a particular cause or speaks on behalf of someone", "e": "She is a leading advocate for accessible public transport.", "p": "فردی که علناً از یک هدف حمایت می‌کند یا از طرف کسی سخن می‌گوید", "ep": "او از حامیان برجستهٔ حمل‌ونقل عمومیِ در دسترس است.", "syn": ["supporter", "champion", "proponent", "spokesperson"], "ant": ["opponent", "critic", "adversary"], "prep": ["advocate of something", "advocate for someone or something"], "sep": "none"}]}, {"w": "undermine", "ipa": "/ˌʌndəˈmaɪn/", "cefr": "C1", "awl": true, "fam": [{"w": "undermining", "pos": "noun"}, {"w": "undermined", "pos": "adjective"}], "collocations": ["undermine confidence", "undermine authority", "undermine efforts", "seriously undermine", "undermine the foundations"], "senses": [{"pos": "verb", "gram": "transitive", "d": "to gradually weaken or damage someone's authority, confidence, or the effectiveness of something", "e": "Repeated delays have undermined public confidence in the project.", "p": "به‌تدریج اقتدار، اعتمادبه‌نفس یا اثربخشی چیزی را تضعیف یا خدشه‌دار کردن", "ep": "تأخیرهای مکرر اعتماد عمومی به این پروژه را تضعیف کرده است.", "syn": ["weaken", "erode", "damage", "sabotage"], "ant": ["strengthen", "reinforce", "bolster"], "prep": [], "sep": "none"}]}, {"w": "constitute", "ipa": "/ˈkɒnstɪtjuːt/", "cefr": "C1", "awl": true, "fam": [{"w": "constitution", "pos": "noun"}, {"w": "constitutional", "pos": "adjective"}, {"w": "constitutive", "pos": "adjective"}, {"w": "constituent", "pos": "noun"}], "collocations": ["constitute a threat", "constitute a significant proportion", "constitute the majority", "constitute evidence", "constitute a breach"], "senses": [{"pos": "verb", "gram": "transitive", "d": "to form or make up something", "e": "Renewable sources constitute nearly half of the country's electricity supply.", "p": "چیزی را تشکیل دادن یا اجزای آن را ساختن", "ep": "منابع تجدیدپذیر نزدیک به نیمی از عرضهٔ برق کشور را تشکیل می‌دهند.", "syn": ["form", "make up", "compose", "comprise"], "ant": [], "prep": [], "sep": "none"}, {"pos": "verb", "gram": "transitive", "d": "to be considered or regarded as a particular thing", "e": "Such behaviour may constitute a serious breach of professional standards.", "p": "به‌عنوان چیزی خاص محسوب یا تلقی شدن", "ep": "چنین رفتاری ممکن است نقض جدی استانداردهای حرفه‌ای محسوب شود.", "syn": ["amount to", "represent", "qualify as", "count as"], "ant": [], "prep": [], "sep": "none"}]}, {"w": "perceive", "ipa": "/pəˈsiːv/", "cefr": "C1", "awl": true, "fam": [{"w": "perception", "pos": "noun"}, {"w": "perceptive", "pos": "adjective"}, {"w": "perceptible", "pos": "adjective"}, {"w": "perceptively", "pos": "adverb"}], "collocations": ["perceive a threat", "perceive a difference", "widely perceived as", "be perceived to be", "perceive something as a problem"], "senses": [{"pos": "verb", "gram": "transitive", "d": "to notice or become aware of something through the senses or the mind", "e": "People may perceive subtle changes in temperature differently.", "p": "از راه حواس یا ذهن متوجه چیزی شدن یا آن را درک کردن", "ep": "ممکن است افراد تغییرات جزئی دما را به شکل‌های متفاوتی درک کنند.", "syn": ["notice", "detect", "sense", "discern"], "ant": ["overlook", "miss", "ignore"], "prep": [], "sep": "none"}, {"pos": "verb", "gram": "transitive", "d": "to understand or interpret someone or something in a particular way", "e": "The policy was widely perceived as unfair by local residents.", "p": "کسی یا چیزی را به شیوه‌ای خاص فهمیدن یا ارزیابی کردن", "ep": "ساکنان محلی این سیاست را عموماً ناعادلانه می‌دانستند.", "syn": ["regard", "interpret", "view", "consider"], "ant": ["misinterpret"], "prep": ["perceive something as something", "perceive someone to be something"], "sep": "none"}]}, {"w": "phenomenon", "ipa": "/fəˈnɒmɪnən/", "cefr": "C1", "awl": true, "fam": [{"w": "phenomena", "pos": "noun"}, {"w": "phenomenal", "pos": "adjective"}, {"w": "phenomenally", "pos": "adverb"}], "collocations": ["natural phenomenon", "social phenomenon", "global phenomenon", "rare phenomenon", "observe a phenomenon"], "senses": [{"pos": "noun", "gram": "", "d": "A fact, event, or situation that can be observed, especially one that is unusual or significant.", "e": "The rapid growth of online learning is a global phenomenon.", "p": "واقعیت، رویداد یا وضعیتی قابل مشاهده، به‌ویژه موردی غیرمعمول یا مهم", "ep": "رشد سریع آموزش آنلاین پدیده‌ای جهانی است.", "syn": ["event", "occurrence", "development"], "ant": [], "prep": [], "sep": "none"}]}, {"w": "subsequent", "ipa": "/ˈsʌbsɪkwənt/", "cefr": "C1", "awl": true, "fam": [{"w": "subsequently", "pos": "adverb"}, {"w": "subsequence", "pos": "noun"}], "collocations": ["subsequent years", "subsequent events", "subsequent research", "subsequent generations", "subsequent changes"], "senses": [{"pos": "adjective", "gram": "", "d": "Happening or coming after something else in time or order.", "e": "Subsequent research confirmed the initial findings.", "p": "رخ‌داده یا آمده پس از چیزی دیگر از نظر زمان یا ترتیب", "ep": "پژوهش‌های بعدی یافته‌های اولیه را تأیید کردند.", "syn": ["following", "later", "ensuing"], "ant": ["previous", "preceding", "earlier"], "prep": [], "sep": "none"}]}, {"w": "predominant", "ipa": "/prɪˈdɒmɪnənt/", "cefr": "C1", "awl": true, "fam": [{"w": "predominate", "pos": "verb"}, {"w": "predominantly", "pos": "adverb"}, {"w": "predominance", "pos": "noun"}], "collocations": ["predominant feature", "predominant role", "predominant influence", "predominant view", "predominant factor"], "senses": [{"pos": "adjective", "gram": "", "d": "More common, powerful, or noticeable than other things of the same kind.", "e": "Tourism is the predominant source of income in the region.", "p": "رایج‌تر، قدرتمندتر یا برجسته‌تر از موارد دیگرِ هم‌نوع", "ep": "گردشگری منبع اصلی درآمد در این منطقه است.", "syn": ["main", "primary", "chief", "dominant"], "ant": ["minor", "secondary", "subordinate"], "prep": [], "sep": "none"}]}, {"w": "comprehensive", "ipa": "/ˌkɒmprɪˈhensɪv/", "cefr": "C1", "awl": true, "fam": [{"w": "comprehend", "pos": "verb"}, {"w": "comprehension", "pos": "noun"}, {"w": "comprehensively", "pos": "adverb"}, {"w": "comprehensiveness", "pos": "noun"}], "collocations": ["comprehensive study", "comprehensive analysis", "comprehensive overview", "comprehensive plan", "comprehensive approach"], "senses": [{"pos": "adjective", "gram": "", "d": "Including all or nearly all relevant details, facts, or aspects of something.", "e": "The report provides a comprehensive analysis of urban transport.", "p": "شاملِ همه یا تقریباً همه جزئیات، واقعیت‌ها یا جنبه‌های مرتبط", "ep": "این گزارش تحلیلی جامع از حمل‌ونقل شهری ارائه می‌دهد.", "syn": ["complete", "thorough", "extensive", "all-inclusive"], "ant": ["partial", "limited", "incomplete"], "prep": [], "sep": "none"}]}, {"w": "criterion", "ipa": "/kraɪˈtɪəriən/", "cefr": "C1", "awl": true, "fam": [{"w": "criteria", "pos": "noun"}, {"w": "criterial", "pos": "adjective"}], "collocations": ["a key criterion", "selection criteria", "meet the criteria", "assessment criterion", "criterion for success"], "senses": [{"pos": "noun", "gram": "", "d": "A standard or principle used to judge or decide something.", "e": "Cost is a key criterion when people choose a university.", "p": "معیار یا اصل مورد استفاده برای ارزیابی یا تصمیم‌گیری دربارهٔ چیزی", "ep": "هزینه معیار مهمی است که افراد هنگام انتخاب دانشگاه در نظر می‌گیرند.", "syn": ["standard", "measure", "requirement", "benchmark"], "ant": [], "prep": ["criterion for"], "sep": "none"}]}, {"w": "methodology", "ipa": "/ˌmeθəˈdɒlədʒi/", "cefr": "C1", "awl": true, "fam": [{"w": "method", "pos": "noun"}, {"w": "methodological", "pos": "adjective"}, {"w": "methodologically", "pos": "adverb"}], "collocations": ["research methodology", "a systematic methodology", "the methodology used", "methodology for data collection", "methodology of the study"], "senses": [{"pos": "noun", "gram": "", "d": "A system of methods and principles used to carry out research or a particular activity.", "e": "The researchers explained their methodology for collecting the survey data.", "p": "نظامی از روش‌ها و اصول که برای انجام پژوهش یا فعالیتی خاص به کار می‌رود", "ep": "پژوهشگران روش‌شناسی خود را برای گردآوری داده‌های نظرسنجی توضیح دادند.", "syn": ["approach", "procedure", "framework", "system"], "ant": [], "prep": ["methodology for", "methodology of"], "sep": "none"}]}];;
+
+    function shallowCopy(obj) {
+      var o = {}, k;
+      for (k in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, k)) o[k] = obj[k];
+      }
+      return o;
+    }
+
+    function loadCustomCards() {
+      try {
+        var raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+        var parsed = raw ? JSON.parse(raw) : [];
+        return Object.prototype.toString.call(parsed) === "[object Array]" ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveCustomCards(cards) {
+      localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(cards));
+    }
+
+    function getAllCards() {
+      var map = {};
+      var out = [];
+      var i, c, key;
+      for (i = 0; i < allBasePackCards.length; i++) {
+        c = allBasePackCards[i];
+        if (c && c.w) {
+          key = String(c.w).trim().toLowerCase();
+          var pc = shallowCopy(c);
+          pc._source = "pack";
+          map[key] = pc;
+        }
+      }
+      for (i = 0; i < customCards.length; i++) {
+        c = customCards[i];
+        if (c && c.w) {
+          key = String(c.w).trim().toLowerCase();
+          var cc = shallowCopy(c);
+          cc._source = "custom";
+          map[key] = cc;
+        }
+      }
+      for (key in map) {
+        if (Object.prototype.hasOwnProperty.call(map, key)) out.push(map[key]);
+      }
+      return out;
+    }
+
+    function pickVoice(lang) {
+      if (!("speechSynthesis" in window)) return null;
+      var voices = window.speechSynthesis.getVoices() || [];
+      var i, v, prefix;
+      for (i = 0; i < voices.length; i++) {
+        v = voices[i];
+        if (v.lang && v.lang.toLowerCase() === lang.toLowerCase()) return v;
+      }
+      prefix = lang.split("-")[0].toLowerCase();
+      for (i = 0; i < voices.length; i++) {
+        v = voices[i];
+        if (v.lang && v.lang.toLowerCase().indexOf(prefix) === 0) return v;
+      }
+      return voices[0] || null;
+    }
+
+    function speakText(text, rate) {
+      var clean = String(text || "").trim();
+      var statusEl = document.getElementById("ttsStatus");
+      rate = rate || 0.95;
+      if (!clean) return;
+
+      if (!("speechSynthesis" in window)) {
+        statusEl.textContent = "مرورگر از پخش صوتی پشتیبانی نمی\u200cکند";
+        return;
+      }
+
+      var lang = document.getElementById("accentSelect").value || "en-GB";
+      window.speechSynthesis.cancel();
+
+      var utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = lang;
+      utter.rate = rate;
+      var voice = pickVoice(lang);
+      if (voice) {
+        utter.voice = voice;
+        statusEl.textContent = "پخش (" + voice.lang + "): " + clean.slice(0, 32);
+      } else {
+        statusEl.textContent = "پخش (" + lang + "): " + clean.slice(0, 32);
+      }
+
+      utter.onend = function () { statusEl.textContent = "پخش تلفظ آماده است"; };
+      utter.onerror = function () { statusEl.textContent = "خطا در پخش صدا روی این دستگاه"; };
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = function () {
+        pickVoice(document.getElementById("accentSelect").value);
+      };
+    }
 
     function searchCards(cards, query) {
       var q = (query || "").trim().toLowerCase();
@@ -116,6 +284,80 @@
       });
     }
 
+    function firstPhoneticText(phonetics) {
+      var i, p, t;
+      for (i = 0; i < (phonetics || []).length; i++) {
+        p = phonetics[i];
+        t = p && p.text ? String(p.text).trim() : "";
+        if (t) return t;
+      }
+      return "";
+    }
+
+    function mapOnlineEntryToCard(word, entry) {
+      var phonetics = entry.phonetics || [];
+      var ipa = firstPhoneticText(phonetics) || entry.phonetic || "";
+
+      var senses = [];
+      var meanings = entry.meanings || [];
+      for (var mi = 0; mi < meanings.length && senses.length < 4; mi++) {
+        var m = meanings[mi];
+        var pos = m.partOfSpeech || "other";
+        var defs = (m.definitions || []).slice(0, 2);
+        for (var di = 0; di < defs.length; di++) {
+          var defObj = defs[di];
+          if (!defObj.definition) continue;
+          senses.push({
+            pos: pos,
+            gram: "",
+            d: defObj.definition,
+            e: defObj.example || "",
+            p: "",
+            ep: "",
+            syn: (defObj.synonyms && defObj.synonyms.length ? defObj.synonyms : m.synonyms || []).slice(0, 4),
+            ant: (defObj.antonyms && defObj.antonyms.length ? defObj.antonyms : m.antonyms || []).slice(0, 3),
+            prep: [],
+            sep: ""
+          });
+        }
+      }
+
+      return {
+        w: entry.word || word,
+        ipa: ipa,
+        cefr: "",
+        awl: false,
+        fam: [],
+        collocations: [],
+        senses: senses,
+        _source: "online"
+      };
+    }
+
+    function onlineGetWord(rawWord, callback) {
+      var cleaned = String(rawWord || "").trim().toLowerCase();
+      if (!cleaned || !/^[a-zA-Z\s'\-]{2,45}$/.test(cleaned)) { callback(null); return; }
+      var url = "https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(cleaned);
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url, true);
+      xhr.timeout = 15000;
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status !== 200) { callback(null); return; }
+        try {
+          var data = JSON.parse(xhr.responseText);
+          if (Object.prototype.toString.call(data) === "[object Array]" && data.length) {
+            callback(mapOnlineEntryToCard(cleaned, data[0]));
+          } else {
+            callback(null);
+          }
+        } catch (_) {
+          callback(null);
+        }
+      };
+      xhr.send();
+    }
+
     function escapeHtml(str) {
       return String(str || "")
         .replace(/&/g, "&amp;")
@@ -124,68 +366,150 @@
         .replace(/"/g, "&quot;");
     }
 
-    function renderCards(cards, query) {
-      var container = document.getElementById("results");
-      var status = document.getElementById("statusText");
-      status.textContent = "نمایش " + cards.length + " از " + allCards.length + " واژه";
+    function renderSingleCardHtml(card, isOnlinePreview) {
+      var wordAttr = encodeURIComponent(card.w || "");
+      var badges = [
+        card._source === "custom" ? '<span class="badge">Added by you</span>' : "",
+        card.cefr ? '<span class="badge">' + escapeHtml(card.cefr) + '</span>' : "",
+        card.awl ? '<span class="badge">AWL</span>' : ""
+      ].filter(Boolean).join("");
 
-      if (!cards.length) {
-        container.innerHTML = '<div class="card rtl">نتیجه‌ای برای «' + escapeHtml(query) + '» پیدا نشد.</div>';
-        return;
-      }
+      var addBtnHtml = isOnlinePreview
+        ? '<button type="button" class="btn-add primary" id="addOnlineBtn">+ افزودن به مجموعه</button>'
+        : "";
 
-      container.innerHTML = cards.map(function (card) {
-        var badges = [
-          card.cefr ? '<span class="badge">' + escapeHtml(card.cefr) + '</span>' : "",
-          card.awl ? '<span class="badge">AWL</span>' : ""
-        ].filter(Boolean).join("");
-
-        var sensesHtml = (card.senses || []).map(function (s) {
-          var syns = (s.syn || []).map(function (x) {
-            return '<span class="tag">syn: ' + escapeHtml(x) + '</span>';
-          }).join("");
-          return '' +
-            '<div class="sense">' +
-              '<div class="ltr">' +
-                '<span class="pos">' + escapeHtml(s.pos || "") + '</span>' +
-                (s.gram ? '<span class="ipa">(' + escapeHtml(s.gram) + ')</span>' : "") +
-                '<div class="def">' + escapeHtml(s.d || "") + '</div>' +
-                (s.e ? '<div class="ex">' + escapeHtml(s.e) + '</div>' : "") +
-                (syns ? '<div class="tags">' + syns + '</div>' : "") +
-              '</div>' +
-              '<div class="rtl">' +
-                (s.p ? '<div class="fa">' + escapeHtml(s.p) + '</div>' : "") +
-                (s.ep ? '<div class="fa" style="color:#4b5563">' + escapeHtml(s.ep) + '</div>' : "") +
-              '</div>' +
-            '</div>';
+      var sensesHtml = (card.senses || []).map(function (s) {
+        var exAttr = encodeURIComponent(s.e || "");
+        var syns = (s.syn || []).map(function (x) {
+          return '<span class="tag">syn: ' + escapeHtml(x) + '</span>';
         }).join("");
-
         return '' +
-          '<article class="card">' +
-            '<div class="ltr word-head">' +
+          '<div class="sense">' +
+            '<div class="ltr">' +
+              '<span class="pos">' + escapeHtml(s.pos || "") + '</span>' +
+              (s.gram ? '<span class="ipa">(' + escapeHtml(s.gram) + ')</span>' : "") +
+              '<div class="def">' + escapeHtml(s.d || "") + '</div>' +
+              (s.e ?
+                '<div class="ex-row">' +
+                  '<button type="button" class="btn-tts sm" data-speak="' + exAttr + '" data-rate="0.95">▶ Example</button>' +
+                  '<span class="ex">' + escapeHtml(s.e) + '</span>' +
+                '</div>' : "") +
+              (syns ? '<div class="tags">' + syns + '</div>' : "") +
+            '</div>' +
+            '<div class="rtl">' +
+              (s.p ? '<div class="fa">' + escapeHtml(s.p) + '</div>' : "") +
+              (s.ep ? '<div class="fa" style="color:#4b5563">' + escapeHtml(s.ep) + '</div>' : "") +
+            '</div>' +
+          '</div>';
+      }).join("");
+
+      return '' +
+        '<article class="card ' + (isOnlinePreview ? "online-preview" : "") + '">' +
+          (isOnlinePreview ? '<div class="online-banner rtl">در لیست محلی پیدا نشد — نتیجه از دیکشنری آنلاین نمایش داده شده است:</div>' : "") +
+          '<div class="ltr word-head">' +
+            '<div class="word-left">' +
               '<span class="word">' + escapeHtml(card.w || "") + '</span>' +
+              '<button type="button" class="btn-tts" data-speak="' + wordAttr + '" data-rate="0.9">🔊 Listen</button>' +
               (card.ipa ? '<span class="ipa">' + escapeHtml(card.ipa) + '</span>' : "") +
               badges +
             '</div>' +
-            sensesHtml +
-          '</article>';
-      }).join("");
+            addBtnHtml +
+          '</div>' +
+          sensesHtml +
+        '</article>';
     }
 
-    function init() {
-      if (!EMBEDDED_PACK || !EMBEDDED_PACK.length) {
-        document.getElementById("statusText").textContent = "خطا در بارگذاری ielts-pack.json";
-        document.getElementById("results").innerHTML =
-          '<div class="card ltr">Make sure <b>ielts-pack.json</b> is embedded in this page.</div>';
+    function renderCards(cards, query) {
+      var totalAll = getAllCards().length;
+      var container = document.getElementById("results");
+      var status = document.getElementById("statusText");
+      status.textContent = "نمایش " + cards.length + " از " + totalAll + " واژه";
+
+      if (cards.length) {
+        container.innerHTML = cards.map(function (c) {
+          return renderSingleCardHtml(c, false);
+        }).join("");
         return;
       }
-      allCards = EMBEDDED_PACK;
-      renderCards(allCards, "");
+
+      if (currentOnlinePreview) {
+        container.innerHTML = renderSingleCardHtml(currentOnlinePreview, true);
+        var addBtn = document.getElementById("addOnlineBtn");
+        if (addBtn) {
+          addBtn.addEventListener("click", function () {
+            var cleanToSave = shallowCopy(currentOnlinePreview);
+            delete cleanToSave._source;
+            var key = String(cleanToSave.w || "").trim().toLowerCase();
+            customCards = customCards.filter(function (x) {
+              return String(x.w || "").trim().toLowerCase() !== key;
+            });
+            customCards.push(cleanToSave);
+            saveCustomCards(customCards);
+            currentOnlinePreview = null;
+            var q = document.getElementById("searchInput").value;
+            renderCards(searchCards(getAllCards(), q), q);
+          });
+        }
+        return;
+      }
+
+      container.innerHTML = '<div class="card rtl">نتیجه\u200cای برای «' + escapeHtml(query) + '» پیدا نشد.</div>';
+    }
+
+    function handleSearchInput(rawQuery) {
+      var q = (rawQuery || "").trim();
+      currentOnlinePreview = null;
+      var localMatches = searchCards(getAllCards(), q);
+      renderCards(localMatches, q);
+
+      if (!q || localMatches.length > 0) return;
+
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(function () {
+        var latestQ = document.getElementById("searchInput").value.trim();
+        if (latestQ !== q) return;
+        document.getElementById("statusText").textContent = "جستجوی آنلاین برای «" + q + "»...";
+        onlineGetWord(q, function (onlineCard) {
+          var stillSameQ = document.getElementById("searchInput").value.trim() === q;
+          if (!stillSameQ) return;
+          if (onlineCard && !searchCards(getAllCards(), q).length) {
+            currentOnlinePreview = onlineCard;
+          }
+          renderCards(searchCards(getAllCards(), q), q);
+        });
+      }, 450);
+    }
+
+    function findSpeakBtn(el) {
+      while (el) {
+        if (el.getAttribute && el.getAttribute("data-speak") !== null) return el;
+        el = el.parentNode;
+      }
+      return null;
+    }
+
+    document.getElementById("results").addEventListener("click", function (e) {
+      var btn = findSpeakBtn(e.target);
+      if (!btn) return;
+      var text = decodeURIComponent(btn.getAttribute("data-speak") || "");
+      var rate = parseFloat(btn.getAttribute("data-rate") || "0.95") || 0.95;
+      speakText(text, rate);
+    });
+
+    function init() {
+      customCards = loadCustomCards();
+      if (!EMBEDDED_PACK || !EMBEDDED_PACK.length) {
+        document.getElementById("statusText").textContent = "خطا در بارگذاری ielts-pack.json";
+        allBasePackCards = [];
+        renderCards(getAllCards(), "");
+        return;
+      }
+      allBasePackCards = EMBEDDED_PACK;
+      renderCards(getAllCards(), "");
     }
 
     document.getElementById("searchInput").addEventListener("input", function (e) {
-      var q = e.target.value;
-      renderCards(searchCards(allCards, q), q);
+      handleSearchInput(e.target.value);
     });
 
     init();
